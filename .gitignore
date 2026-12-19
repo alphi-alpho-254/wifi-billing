@@ -1,0 +1,10 @@
+.env
+local_config.py
+hotspot.db
+hotspot.db-journal
+hotspot.db-shm
+hotspot.db-wal
+__pycache__/
+*.py[cod]
+.venv/
+venv/

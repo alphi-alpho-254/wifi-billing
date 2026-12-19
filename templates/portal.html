@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alphi Fast Wi-Fi</title>
+<style>
+body{font-family:Arial,sans-serif;background:#0f172a;color:#f8fafc;padding:18px;text-align:center;}
+.card{background:#1e293b;max-width:420px;margin:auto;padding:22px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,0.4);}
+.pkg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;}
+.pkg{background:#334155;padding:12px;border-radius:10px;cursor:pointer;border:2px solid transparent;transition:0.2s;}
+.pkg:last-child{grid-column:span 2;}
+.pkg.selected{background:#14532d;border-color:#22c55e;box-shadow:0 0 10px rgba(34,197,94,0.4);}
+.paybox{background:#0f172a;border:1px solid #334155;padding:14px;border-radius:10px;margin:12px 0;}
+input{width:92%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;font-size:16px;text-align:center;}
+button{width:100%;padding:13px;background:#16a34a;color:white;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;}
+.btn-trial{background:#f59e0b;color:#0f172a;margin-bottom:10px;}
+.btn-alt{background:#334155;font-size:14px;padding:10px;}
+.msg{padding:12px;border-radius:8px;margin-bottom:12px;font-size:14px;}.err{background:#7f1d1d;}.ok{background:#14532d;}
+.hidden{display:none;}
+.loader-box{background:#1e3a8a;border:1px solid #3b82f6;padding:16px;border-radius:10px;margin-bottom:14px;}
+.spinner{width:34px;height:34px;border:4px solid rgba(255,255,255,0.25);border-top-color:#38bdf8;border-radius:50%;animation:spin 0.9s linear infinite;margin:0 auto 10px auto;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body data-ref="{{ waiting_ref or '' }}" data-phone="{{ owner_phone }}">
+<div class="card">
+<h2 style="margin:0;color:#38bdf8;">Alphi Fast Wi-Fi</h2>
+<p style="font-size:12px;color:#94a3b8;margin-top:4px;">Tap a package below &amp; enter your M-Pesa number</p>
+
+<div id="live_err" class="msg err {{ '' if error else 'hidden' }}">{{ error or '' }}</div>
+{% if success and not waiting_ref %}<div class="msg ok">{{ success }}</div>{% endif %}
+
+<div id="stk_loader" class="loader-box {{ '' if waiting_ref else 'hidden' }}">
+    <div class="spinner"></div>
+    <b id="loader_title" style="color:#7dd3fc;font-size:15px;">Check your phone for the M-Pesa PIN prompt...</b>
+    <div id="loader_sub" style="font-size:12px;color:#cbd5e1;margin-top:6px;">Enter your M-Pesa PIN to connect automatically. Do not close this page.</div>
+</div>
+
+<form method="POST" action="/trial"><button type="submit" class="btn-trial">Try 3 Minutes Free</button></form>
+<div class="pkg-grid">{% for pkg in packages %}
+<div class="pkg {{ 'selected' if loop.first else '' }}" onclick="selectPkg(this, '{{ pkg.price }}', '{{ pkg.name }}', '{{ pkg.minutes }}')">
+<b style="color:#4ade80;font-size:18px;">Ksh {{ pkg.price }}</b><br><small>{{ pkg.name }}</small></div>{% endfor %}</div>
+<div class="paybox">
+<div style="font-size:13px;color:#94a3b8;">Selected: <b id="sel_label" style="color:#4ade80;">1 Hour — Ksh 5</b></div>
+<form method="POST" action="/stk_push" onsubmit="showSending()">
+<input type="hidden" name="minutes" id="sel_mins" value="60">
+<input type="hidden" name="amount" id="sel_price" value="5">
+<input type="tel" name="phone" placeholder="Enter M-Pesa Phone (07XXXXXXXX)" required>
+<button type="submit" id="pay_btn">Pay Ksh 5 (M-Pesa PIN Prompt)</button></form></div>
+<div class="paybox" style="margin-top:14px;">
+<div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">PIN prompt didn't appear? Send to <b>{{ owner_phone }}</b> ({{ owner_name }}) &amp; enter code:</div>
+<form method="POST" action="/verify">
+<input type="text" name="code_or_phone" placeholder="Enter Voucher or M-Pesa Code" required>
+<button type="submit" class="btn-alt">Connect With Code</button></form></div>
+<script>
+function selectPkg(el, price, name, mins) {
+    document.querySelectorAll('.pkg').forEach(p => p.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('sel_label').innerText = name + ' — Ksh ' + price;
+    document.getElementById('sel_mins').value = mins;
+    document.getElementById('sel_price').value = price;
+    document.getElementById('pay_btn').innerText = 'Pay Ksh ' + price + ' (M-Pesa PIN Prompt)';
+}
+function showSending() {
+    document.getElementById('live_err').classList.add('hidden');
+    document.getElementById('stk_loader').classList.remove('hidden');
+    document.getElementById('loader_title').innerText = 'Sending M-Pesa PIN prompt to your phone...';
+    document.getElementById('pay_btn').disabled = true;
+    document.getElementById('pay_btn').innerText = 'Please Wait...';
+}
+const ref = document.body.getAttribute('data-ref');
+const ownerPhone = document.body.getAttribute('data-phone');
+if (ref) {
+    let tries = 0;
+    const stkTimer = setInterval(function() {
+        tries++;
+        if (tries > 22) {
+            clearInterval(stkTimer);
+            document.getElementById('stk_loader').classList.add('hidden');
+            const errBox = document.getElementById('live_err');
+            errBox.innerText = 'M-Pesa PIN prompt timed out. Please try again or send manually to ' + ownerPhone + '.';
+            errBox.classList.remove('hidden');
+            return;
+        }
+        fetch('/check_stk?ref=' + encodeURIComponent(ref))
+            .then(r => r.json())
+            .then(d => {
+                if (d.paid) {
+                    clearInterval(stkTimer);
+                    document.getElementById('loader_title').innerText = 'Payment Received! Connecting...';
+                    window.location.href = '/';
+                } else if (d.failed) {
+                    clearInterval(stkTimer);
+                    document.getElementById('stk_loader').classList.add('hidden');
+                    const errBox = document.getElementById('live_err');
+                    errBox.innerText = 'M-Pesa Failed: ' + d.reason + ' — Try again or send to ' + ownerPhone + '.';
+                    errBox.classList.remove('hidden');
+                }
+            });
+    }, 2500);
+}
+</script>
+</div>
+</body>
+</html>

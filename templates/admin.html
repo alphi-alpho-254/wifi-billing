@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Admin Dashboard</title>
+        <style>
+body{font-family:Arial;background:#0f172a;color:white;padding:20px;}
+.box{background:#1e293b;padding:20px;border-radius:10px;margin-bottom:20px;max-width:850px;margin-left:auto;margin-right:auto;}
+table{width:100%;border-collapse:collapse;}th,td{padding:10px;border-bottom:1px solid #334155;text-align:left;font-size:14px;}
+input,select,button{padding:8px;border-radius:6px;border:none;margin-right:6px;}
+button{background:#22c55e;color:white;font-weight:bold;cursor:pointer;}
+</style>
+</head>
+<body>
+    <div class="box">
+        <h2>Wi-Fi Billing Admin </h2>
+<p>
+    <b>Active Users:</b> {{ active_users|length }} | <b>Total Revenue:</b> Ksh {{ revenue }} | <b>Unused Vouchers:</b> {{ vouchers|length }}</p></div>
+<div class="box">
+    <h3>Recent Auto-Forwarded M-Pesa SMS</h3>
+    <table>
+        <tr>
+            <th>M-Pesa Code</th>
+            <th>Sender</th>
+            <th>Amount</th>
+            <th>Mins</th>
+            <th>Status</th>
+        </tr>
+{% for s in recent_sms %}
+<tr>
+    <td><b>{{ s[0] }}</b>
+    </td><td>{{ s[1] }}</td>
+    <td>Ksh {{ s[2] }}</td>
+    <td>{{ s[3] }}</td>
+<td>{{ 'USED' if s[4] else 'READY' }}</td></tr>{% endfor %}</table></div>
+<div class="box"><h3>Connected Active Users</h3><table><tr><th>MAC</th><th>IP</th><th>Package</th><th>Mins Left</th><th>Action</th></tr>
+{% for u in active_users %}<tr><td>{{ u[0] }}</td><td>{{ u[1] }}</td><td>{{ u[2] }}</td>
+<td>{{ ((u[3] - now) / 60)|round(1) }}</td><td><form method="POST" action="/admin/kick"><input type="hidden" name="mac" value="{{ u[0] }}"><button type="submit" style="background:#ef4444;">Kick</button></form></td></tr>{% endfor %}</table></div>
+<div class="box"><h3>Manual Backup Vouchers</h3><form method="POST" action="/admin/create_voucher" style="display:inline-block;">
+<select name="minutes"><option value="60">1 Hour (Ksh 5)</option><option value="360">6 Hours (Ksh 10)</option><option value="600">10 Hours (Ksh 15)</option><option value="1440">24 Hours (Ksh 25)</option><option value="10080">1 Week (Ksh 120)</option><option value="20160">2 Weeks (Ksh 190)</option><option value="43200">1 Month (Ksh 250)</option></select>
+
+<input type="number" name="count" value="1" min="1" max="50" required style="width:60px;">
+<button type="submit">Generate</button></form>
+<form method="POST" action="/admin/clear_vouchers" style="display:inline-block;margin-left:10px;"><button type="submit" style="background:#ef4444;">Clear All Unused</button></form>
+<br><br><table><tr><th>Code</th><th>Minutes</th><th>Price</th><th>Action</th></tr>
+{% for v in vouchers %}<tr><td><b>{{ v[0] }}</b></td><td>{{ v[1] }}</td><td>Ksh {{ v[2] }}</td>
+<td><form method="POST" action="/admin/delete_voucher"><input type="hidden" name="code" value="{{ v[0] }}"><button type="submit" style="background:#ef4444;padding:4px 8px;font-size:12px;">Delete</button></form></td></tr>{% endfor %}</table></div>
+</body></html>
