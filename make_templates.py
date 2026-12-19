@@ -18,8 +18,7 @@ button{{background:#22c55e;color:white;font-weight:bold;cursor:pointer;}}
 {{% for u in active_users %}}{L}tr{G}{L}td{G}{{{{ u[0] }}}}{L}/td{G}{L}td{G}{{{{ u[1] }}}}{L}/td{G}{L}td{G}{{{{ u[2] }}}}{L}/td{G}
 {L}td{G}{{{{ ((u[3] - now) / 60)|round(1) }}}}{L}/td{G}{L}td{G}{L}form method="POST" action="/admin/kick"{G}{L}input type="hidden" name="mac" value="{{{{ u[0] }}}}"{G}{L}button type="submit" style="background:#ef4444;"{G}Kick{L}/button{G}{L}/form{G}{L}/td{G}{L}/tr{G}{{% endfor %}}{L}/table{G}{L}/div{G}
 {L}div class="box"{G}{L}h3{G}Manual Backup Vouchers{L}/h3{G}{L}form method="POST" action="/admin/create_voucher" style="display:inline-block;"{G}
-{L}select name="minutes"{G}{L}option value="60"{G}1 Hour (Ksh 5){L}/option{G}{L}option value="300"{G}5 Hours (Ksh 10){L}/option{G}{L}option value="420"{G}7 Hours (Ksh 15){L}/option{G}{L}option value="1440"{G}24 Hours (Ksh 25){L}/option{G}{L}option value="43200"{G}1 Month (Ksh 200){L}/option{G}{L}/select{G}
-{L}input type="number" name="price" value="5" placeholder="Price (Ksh)" required style="width:90px;"{G}
+{L}select name="minutes"{G}{L}option value="60"{G}1 Hour (Ksh 5){L}/option{G}{L}option value="360"{G}6 Hours (Ksh 10){L}/option{G}{L}option value="600"{G}10 Hours (Ksh 15){L}/option{G}{L}option value="1440"{G}24 Hours (Ksh 25){L}/option{G}{L}option value="10080"{G}1 Week (Ksh 120){L}/option{G}{L}option value="20160"{G}2 Weeks (Ksh 190){L}/option{G}{L}option value="43200"{G}1 Month (Ksh 250){L}/option{G}{L}/select{G}
 {L}input type="number" name="count" value="1" min="1" max="50" required style="width:60px;"{G}
 {L}button type="submit"{G}Generate{L}/button{G}{L}/form{G}
 {L}form method="POST" action="/admin/clear_vouchers" style="display:inline-block;margin-left:10px;"{G}{L}button type="submit" style="background:#ef4444;"{G}Clear All Unused{L}/button{G}{L}/form{G}

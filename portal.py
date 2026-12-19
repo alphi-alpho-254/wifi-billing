@@ -616,9 +616,16 @@ def admin_dashboard():
 def create_voucher():
     if not session.get("is_admin"):
         return redirect("/admin")
-    minutes = int(request.form.get("minutes", 60))
-    count = max(1, min(50, int(request.form.get("count", 1))))
-    price = {60: 5, 360: 10, 600: 15, 1440: 25, 10080: 120, 20160: 190, 43200: 250}.get(minutes, 5)
+    try:
+        minutes = int(request.form.get("minutes", "60"))
+        count = int(request.form.get("count", "1"))
+    except (TypeError, ValueError):
+        return redirect("/admin")
+    prices = {pkg["minutes"]: pkg["price"] for pkg in PACKAGES}
+    price = prices.get(minutes)
+    if price is None:
+        return redirect("/admin")
+    count = max(1, min(50, count))
 
 
     conn = get_db()
