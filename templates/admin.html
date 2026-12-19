@@ -8,6 +8,8 @@ body{font-family:Arial;background:#0f172a;color:white;padding:20px;}
 table{width:100%;border-collapse:collapse;}th,td{padding:10px;border-bottom:1px solid #334155;text-align:left;font-size:14px;}
 input,select,button{padding:8px;border-radius:6px;border:none;margin-right:6px;}
 button{background:#22c55e;color:white;font-weight:bold;cursor:pointer;}
+.presence-status{display:inline-block;min-width:70px;padding:4px 8px;border-radius:999px;text-align:center;font-size:12px;font-weight:bold;}
+.presence-online{background:#14532d;color:#bbf7d0;}.presence-offline{background:#7f1d1d;color:#fecaca;}.presence-unknown{background:#475569;color:#e2e8f0;}
 </style>
 </head>
 <body>
@@ -32,9 +34,10 @@ button{background:#22c55e;color:white;font-weight:bold;cursor:pointer;}
     <td>Ksh {{ s[2] }}</td>
     <td>{{ s[3] }}</td>
 <td>{{ 'USED' if s[4] else 'READY' }}</td></tr>{% endfor %}</table></div>
-<div class="box"><h3>Connected Active Users</h3><table><tr><th>MAC</th><th>IP</th><th>Package</th><th>Mins Left</th><th>Action</th></tr>
-{% for u in active_users %}<tr><td>{{ u[0] }}</td><td>{{ u[1] }}</td><td>{{ u[2] }}</td>
-<td>{{ ((u[3] - now) / 60)|round(1) }}</td><td><form method="POST" action="/admin/kick"><input type="hidden" name="mac" value="{{ u[0] }}"><button type="submit" style="background:#ef4444;">Kick</button></form></td></tr>{% endfor %}</table></div>
+<div class="box"><h3>Active Packages and Live Wi-Fi Status</h3><p style="color:#94a3b8;font-size:13px;">Live status updates every few seconds. Paid time continues while a device is offline.</p><table><tr><th>MAC</th><th>IP</th><th>Status</th><th>Package</th><th>Mins Left</th><th>Action</th></tr>
+{% for u in active_users %}<tr><td>{{ u[0] }}</td><td>{{ u[1] }}</td>
+<td><span class="presence-status {{ 'presence-online' if u[4] is sameas true else ('presence-offline' if u[4] is sameas false else 'presence-unknown') }}" data-presence-mac="{{ u[0] }}">{{ 'Online' if u[4] is sameas true else ('Offline' if u[4] is sameas false else 'Unknown') }}</span></td>
+<td>{{ u[2] }}</td><td>{{ ((u[3] - now) / 60)|round(1) }}</td><td><form method="POST" action="/admin/kick"><input type="hidden" name="mac" value="{{ u[0] }}"><button type="submit" style="background:#ef4444;">Kick</button></form></td></tr>{% endfor %}</table></div>
 <div class="box"><h3>Manual Backup Vouchers</h3><form method="POST" action="/admin/create_voucher" style="display:inline-block;">
 <select name="minutes"><option value="60">1 Hour (Ksh 5)</option><option value="360">6 Hours (Ksh 10)</option><option value="600">10 Hours (Ksh 15)</option><option value="1440">24 Hours (Ksh 25)</option><option value="10080">1 Week (Ksh 120)</option><option value="20160">2 Weeks (Ksh 190)</option><option value="43200">1 Month (Ksh 250)</option></select>
 
@@ -44,4 +47,29 @@ button{background:#22c55e;color:white;font-weight:bold;cursor:pointer;}
 <br><br><table><tr><th>Code</th><th>Minutes</th><th>Price</th><th>Action</th></tr>
 {% for v in vouchers %}<tr><td><b>{{ v[0] }}</b></td><td>{{ v[1] }}</td><td>Ksh {{ v[2] }}</td>
 <td><form method="POST" action="/admin/delete_voucher"><input type="hidden" name="code" value="{{ v[0] }}"><button type="submit" style="background:#ef4444;padding:4px 8px;font-size:12px;">Delete</button></form></td></tr>{% endfor %}</table></div>
+<script>
+async function refreshPresence() {
+    const cells = document.querySelectorAll('[data-presence-mac]');
+    try {
+        const response = await fetch('/admin/presence', {cache: 'no-store'});
+        if (!response.ok) throw new Error('Presence unavailable');
+        const data = await response.json();
+        if (!data.available) throw new Error('Presence unavailable');
+        const onlineMacs = new Set(data.online_macs);
+        cells.forEach(cell => {
+            const mac = cell.dataset.presenceMac.replace(/[:-]/g, '').toLowerCase();
+            const online = onlineMacs.has(mac);
+            cell.textContent = online ? 'Online' : 'Offline';
+            cell.className = 'presence-status ' + (online ? 'presence-online' : 'presence-offline');
+        });
+    } catch (_) {
+        cells.forEach(cell => {
+            cell.textContent = 'Unknown';
+            cell.className = 'presence-status presence-unknown';
+        });
+    }
+}
+refreshPresence();
+setInterval(refreshPresence, 3000);
+</script>
 </body></html>

@@ -10,6 +10,7 @@ A Windows-hosted captive portal for selling Wi-Fi access with M-Pesa, voucher co
 - M-Pesa STK Push integration through PayHero.
 - Manual payment verification from forwarded M-Pesa SMS messages.
 - Voucher creation, redemption, and session management in an admin dashboard.
+- Live subscriber Wi-Fi status in the admin dashboard, refreshed from Windows Mobile Hotspot client data.
 - Timed access sessions backed by a local SQLite database.
 - Windows Mobile Hotspot startup and Windows Firewall setup.
 
@@ -70,6 +71,7 @@ The local database is `hotspot.db`. It stores vouchers, payment records, trials,
 - **A device connects but the portal does not open:** open `http://192.168.137.1` on that device. Automatic captive portal popups depend on the device operating system and its DNS, VPN, and private DNS settings.
 - **STK Push does not arrive:** check the PayHero settings and callback URL in `local_config.py`, then review the app console for gateway responses.
 - **A client cannot be identified:** reconnect the device to the hotspot and try again after it receives an IPv4 address in the `192.168.137.0/24` network.
+- **Live status shows Unknown:** the Windows tethering client snapshot is unavailable or stale. Restart the app and confirm Windows Mobile Hotspot is still on.
 
 ## Repository notes
 

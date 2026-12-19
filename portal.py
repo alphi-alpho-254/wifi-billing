@@ -1,4 +1,5 @@
 import os
+import json
 import sqlite3
 import subprocess
 import threading
@@ -54,6 +55,42 @@ PACKAGES = [
 
 AUTHENTICATED_IPS = set()
 AUTH_LOCK = threading.Lock()
+HOTSPOT_CLIENT_MACS = set()
+HOTSPOT_PRESENCE_LOCK = threading.Lock()
+HOTSPOT_PRESENCE_LAST_SUCCESS = 0.0
+
+
+def normalize_mac(mac):
+    return re.sub(r"[:-]", "", mac or "").lower()
+
+
+def refresh_hotspot_presence():
+    global HOTSPOT_CLIENT_MACS, HOTSPOT_PRESENCE_LAST_SUCCESS
+    script_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "get_hotspot_clients.ps1")
+    while True:
+        try:
+            output = subprocess.check_output(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script_path],
+                timeout=10,
+                stderr=subprocess.DEVNULL,
+            )
+            clients = json.loads(output.decode("utf-8-sig"))
+            if not isinstance(clients, list) or not all(isinstance(mac, str) for mac in clients):
+                raise ValueError("Unexpected tethering client response")
+            current_macs = {normalize_mac(mac) for mac in clients if normalize_mac(mac)}
+            with HOTSPOT_PRESENCE_LOCK:
+                HOTSPOT_CLIENT_MACS = current_macs
+                HOTSPOT_PRESENCE_LAST_SUCCESS = time.time()
+        except Exception:
+            # Keep the last snapshot, but the admin UI will mark it Unknown once stale.
+            pass
+        time.sleep(5)
+
+
+def get_hotspot_presence():
+    with HOTSPOT_PRESENCE_LOCK:
+        is_fresh = HOTSPOT_PRESENCE_LAST_SUCCESS and time.time() - HOTSPOT_PRESENCE_LAST_SUCCESS <= 15
+        return is_fresh, set(HOTSPOT_CLIENT_MACS)
 
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(32)
@@ -593,6 +630,14 @@ def check_stk():
     return jsonify({"paid": False, "failed": False})
 
 
+@app.route("/admin/presence")
+def admin_presence():
+    if not session.get("is_admin"):
+        return jsonify({"available": False, "online_macs": []}), 401
+    available, online_macs = get_hotspot_presence()
+    return jsonify({"available": bool(available), "online_macs": sorted(online_macs) if available else []})
+
+
 @app.route("/admin", methods=["GET", "POST"])
 def admin_dashboard():
     if request.method == "POST" and request.form.get("password") == ADMIN_PASSWORD:
@@ -602,7 +647,7 @@ def admin_dashboard():
     conn = get_db()
     c = conn.cursor()
     c.execute("SELECT mac, ip, package, expiry FROM sessions WHERE expiry > ?", (time.time(),))
-    active_users = c.fetchall()
+    active_sessions = c.fetchall()
     c.execute("SELECT code, minutes, price FROM vouchers WHERE used = 0")
     vouchers = c.fetchall()
     c.execute("SELECT mpesa_code, sender_phone, amount, minutes, used, received_at FROM mpesa_sms ORDER BY rowid DESC LIMIT 15")
@@ -610,7 +655,13 @@ def admin_dashboard():
     c.execute("SELECT SUM(amount) FROM transactions")
     revenue = c.fetchone()[0] or 0
     conn.close()
-    return render_template("admin.html", active_users=active_users, vouchers=vouchers, recent_sms=recent_sms, revenue=revenue, now=time.time())
+    presence_available, online_macs = get_hotspot_presence()
+    active_users = [
+        (*user, normalize_mac(user[0]) in online_macs if presence_available else None)
+        for user in active_sessions
+    ]
+    return render_template("admin.html", active_users=active_users, vouchers=vouchers, recent_sms=recent_sms,
+                           revenue=revenue, now=time.time(), presence_available=bool(presence_available))
 
 @app.route("/admin/create_voucher", methods=["POST"])
 def create_voucher():
@@ -698,6 +749,7 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, handle_exit)
     signal.signal(signal.SIGTERM, handle_exit)
     threading.Thread(target=refresh_auth_cache, daemon=True).start()
+    threading.Thread(target=refresh_hotspot_presence, daemon=True).start()
     threading.Thread(target=packet_filter_worker, daemon=True).start()
     threading.Thread(target=local_dns_interceptor, daemon=True).start()
     threading.Thread(target=start_dns_server, daemon=True).start()
