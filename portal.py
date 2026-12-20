@@ -367,6 +367,12 @@ def prevent_captive_check_caching(response):
 @app.route("/canonical.html")
 def captive_probe():
     if is_authenticated(get_mac_from_ip(request.remote_addr)):
+        if request.path == "/connecttest.txt":
+            return "Microsoft Connect Test", 200, {"Content-Type": "text/plain; charset=utf-8"}
+        if request.path == "/ncsi.txt":
+            return "Microsoft NCSI", 200, {"Content-Type": "text/plain; charset=utf-8"}
+        if request.path == "/hotspot-detect.html":
+            return "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>", 200
         return "", 204
     return redirect("http://" + HOTSPOT_IP + "/", code=302)
 
